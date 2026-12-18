@@ -74,6 +74,27 @@ M.cache.bg_as_fg = {}
 
 ---called from plugin directory
 function M.init()
+    local function codex_colors()
+        for name, attrs in pairs({
+            CodexEmphasis = { fg = '#f38ba8' },
+            CodexTitle = { fg = '#f38ba8', bold = true, underline = true },
+            CodexHeading = { fg = '#fab387', bold = true },
+            CodexSubheading = { fg = '#f9e2af', bold = true, italic = true },
+            CodexRule = {
+                fg = vim.o.background == 'dark' and '#808080' or '#737373',
+            },
+            CodexTable = { fg = '#f9e2af', bold = true },
+            CodexNumber = { fg = '#89b4fa' },
+            CodexBullet = { fg = '#94e2d5' },
+            CodexCode = { fg = '#a6e3a1' },
+            CodexLink = { fg = '#89b4fa', underline = true },
+            CodexQuote = { fg = '#f5c2e7' },
+        }) do
+            attrs.default = true
+            vim.api.nvim_set_hl(0, M.prefix .. name, attrs)
+        end
+    end
+    codex_colors()
     for name, link in pairs(M.colors) do
         vim.api.nvim_set_hl(0, M.prefix .. name, {
             link = link,
@@ -88,7 +109,10 @@ function M.init()
     -- reload generated colors on color scheme change
     vim.api.nvim_create_autocmd('ColorScheme', {
         group = vim.api.nvim_create_augroup('RenderMarkdownColors', {}),
-        callback = M.reload,
+        callback = function()
+            codex_colors()
+            M.reload()
+        end,
     })
 end
 

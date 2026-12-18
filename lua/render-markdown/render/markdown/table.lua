@@ -28,6 +28,9 @@ end
 
 ---@protected
 function Render:run()
+    if self.data.layout.records then
+        return self:records(self.data.layout.records)
+    end
     self:delimiter()
 
     for i, row in ipairs(self.data.rows) do
@@ -51,6 +54,66 @@ function Render:run()
         if lines then
             self.marks:replace(self.config, row.node, lines)
         end
+    end
+end
+
+---Render each source row independently so the cursor can reveal it for editing.
+---@private
+---@param width integer
+function Render:records(width)
+    local rows = self.data.rows
+    local header = rows[1]
+    local labels = {}
+    local max_label = 0
+    for i, cell in ipairs(header.cells) do
+        local label = table.concat(vim.tbl_map(function(unit)
+            return unit.text
+        end, cell.units))
+        labels[i] = label ~= '' and label or ('Column %d'):format(i)
+        max_label = math.max(max_label, str.width(labels[i]))
+    end
+    local expansive = vim.tbl_contains(self.data.cols, function(col)
+        return col.width > 16 + 2 * self.config.padding
+    end, { predicate = true })
+    local stacked = width - max_label - 3 < (expansive and 24 or 12)
+    local indent = stacked and 2 or max_label + 3
+    self.marks:replace(self.config, header.node, {})
+    self.marks:replace(self.config, self.data.delim, {})
+    for r = 2, #rows do
+        local row = rows[r]
+        local lines = {}
+        local prefix = self.data.prefixes[row.node.start_row]
+        for i, cell in ipairs(row.cells) do
+            if stacked then
+                for _, label in
+                    ipairs(Parser.wrap(header.cells[i].units, width - 1))
+                do
+                    local line = self:line():extend(prefix):pad(1)
+                    for _, part in ipairs(label) do
+                        line:text(part[1], self.config.head)
+                    end
+                    lines[#lines + 1] = line:get()
+                end
+            end
+            for j, value in ipairs(Parser.wrap(cell.units, width - indent)) do
+                local line = self:line():extend(prefix)
+                if j == 1 and not stacked then
+                    line:pad(1)
+                        :text(labels[i], self.config.head)
+                        :pad(max_label - str.width(labels[i]) + 2)
+                else
+                    line:pad(indent)
+                end
+                lines[#lines + 1] = line:extend(value):get()
+            end
+        end
+        if r < #rows then
+            lines[#lines + 1] = self:line()
+                :extend(prefix)
+                :text(('─'):rep(width), self.config.row)
+                :get()
+        end
+        self.marks:replace(self.config, row.node, lines)
     end
 end
 
@@ -88,6 +151,10 @@ end
 ---@return boolean
 function Render:row_fits(row)
     local added = self.context.inline:width(row.node)
+    -- Neovim wraps before subtracting concealed pipes from inline padding.
+    if self.config.preset == 'codex' then
+        added = added + 2 * (#self.data.cols - 1)
+    end
     for i, cell in ipairs(row.cells) do
         local col = self.data.cols[i]
         local units = assert(cell.units, 'missing cell units')
@@ -117,11 +184,29 @@ function Render:row(row)
     local highlight = header and self.config.head or self.config.row
 
     if vim.tbl_contains({ 'trimmed', 'padded', 'raw' }, self.config.cell) then
-        for _, pipe in ipairs(row.pipes) do
-            self.marks:over(self.config, 'table_border', pipe, {
-                virt_text = { { icon, highlight } },
-                virt_text_pos = 'overlay',
-            })
+        local codex = self.config.preset == 'codex'
+        if header and codex then
+            self.marks:over(
+                self.config,
+                true,
+                row.node,
+                { hl_group = highlight, priority = 150 }
+            )
+        end
+        for i, pipe in ipairs(row.pipes) do
+            if codex then
+                local edge = i == 1 or i == #row.pipes
+                self.marks:over(self.config, true, pipe, {
+                    conceal = '',
+                    virt_text = { { edge and '' or '  ', highlight } },
+                    virt_text_pos = 'inline',
+                })
+            else
+                self.marks:over(self.config, 'table_border', pipe, {
+                    virt_text = { { icon, highlight } },
+                    virt_text_pos = 'overlay',
+                })
+            end
         end
     end
 
@@ -160,9 +245,10 @@ function Render:wrapped_row(row)
 
     local lines = {} ---@type render.md.mark.Line[]
     for fragment = 1, height do
-        local line = self:line()
-            :extend(prefixes[row.node.start_row])
-            :text(icon, highlight)
+        local line = self:line():extend(prefixes[row.node.start_row]):text(
+            self.config.preset == 'codex' and '' or icon,
+            highlight
+        )
         for i, col in ipairs(self.data.cols) do
             local cell = Parser.align(
                 cells[i][fragment] or {},
@@ -171,8 +257,20 @@ function Render:wrapped_row(row)
                 padding,
                 highlight
             )
-            line:extend(cell)
-            line:text(icon, highlight)
+            if header and self.config.preset == 'codex' then
+                for _, part in ipairs(cell) do
+                    line:text(part[1], highlight)
+                end
+            else
+                line:extend(cell)
+            end
+            if self.config.preset == 'codex' then
+                if i < #self.data.cols then
+                    line:pad(2)
+                end
+            else
+                line:text(icon, highlight)
+            end
         end
         lines[#lines + 1] = line:get()
     end
@@ -286,6 +384,15 @@ end
 function Render:border_line(position, opts)
     local border = self.config.border
     local indicator = self.config.alignment_indicator
+    if position == 'body' and self.config.preset == 'codex' then
+        local rule = opts.delimiter and '━' or '─'
+        local segments = iter.list.map(self.data.cols, function(col)
+            return rule:rep(col.width)
+        end)
+        return self:line()
+            :text(table.concat(segments, '  '), self.config.row)
+            :get()
+    end
     local base = border[11]
 
     local parts = iter.list.map(self.data.cols, function(col)

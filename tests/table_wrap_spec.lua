@@ -59,6 +59,44 @@ describe('table wrapping', function()
         vim.o.signcolumn = 'no'
     end)
 
+    it('codex preserves Markdown while separating wrapped rows', function()
+        util.setup.text(mixed, { pipe_table = { preset = 'codex' } })
+        util.assert_screen({
+            'BEFORE',
+            '',
+            ' A    B                               C',
+            '━━━  ━━━  ' .. ('━'):rep(30),
+            ' x    y                           short',
+            '───  ───  ' .. ('─'):rep(30),
+            ' z    w     one two three four five six',
+            '                   seven eight nine ten',
+            '───  ───  ' .. ('─'):rep(30),
+            ' a    b                             end',
+            '',
+            'AFTER',
+        })
+        assert.same(mixed, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+        assert.is_true(vim.bo.modifiable)
+    end)
+
+    it('codex keeps fitting cells editable', function()
+        local source =
+            { 'BEFORE', '', '| A | B |', '| - | - |', '| x | y |', '| z | w |' }
+        util.setup.text(source, { pipe_table = { preset = 'codex' } })
+        util.assert_screen({
+            'BEFORE',
+            '',
+            ' A    B',
+            '━━━  ━━━',
+            ' x    y',
+            '───  ───',
+            ' z    w',
+        })
+        vim.api.nvim_win_set_cursor(0, { 5, 2 })
+        vim.cmd('normal! rQ')
+        assert.same('| Q | y |', vim.api.nvim_get_current_line())
+    end)
+
     it('trimmed', function()
         util.setup.text(lines, { pipe_table = { cell = 'trimmed' } })
         util.assert_screen(rendered)

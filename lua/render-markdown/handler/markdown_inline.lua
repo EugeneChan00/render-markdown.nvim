@@ -39,6 +39,27 @@ function M.parse(ctx)
         assert(render, ('unhandled inline capture: %s'):format(capture))
         render:execute(context, marks, node)
     end)
+    if require('render-markdown.state').config.preset == 'codex' then
+        local styles = ts.parse(
+            'markdown_inline',
+            [[
+            (strong_emphasis) @strong
+            (emphasis) @italic
+            (link_text) @link
+        ]]
+        )
+        context.view:nodes(ctx.root, styles, function(capture, node)
+            local link = capture == 'link'
+            local config = link and context.config.link or context.config
+            if config.enabled then
+                marks:over(config, true, node, {
+                    hl_group = link and 'RenderMarkdownCodexLink'
+                        or 'RenderMarkdownCodexEmphasis',
+                    priority = link and 160 or 130,
+                })
+            end
+        end)
+    end
     return marks:get()
 end
 

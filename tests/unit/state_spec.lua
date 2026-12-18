@@ -153,7 +153,7 @@ describe('state', function()
             'overrides.buftype.other - expected: table?, got: boolean',
             'overrides.filetype - expected: map<string, table>?, got: string',
             'padding.highlight - expected: string, got: boolean',
-            'preset - expected: "lazy"|"none"|"obsidian", got: "invalid"',
+            'preset - expected: "codex"|"lazy"|"none"|"obsidian", got: "invalid"',
             'render_modes - expected: string[]|boolean, got: "invalid"',
         }
         validate(config, expected)
