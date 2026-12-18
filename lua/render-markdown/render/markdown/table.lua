@@ -286,6 +286,13 @@ end
 function Render:border_line(position, opts)
     local border = self.config.border
     local indicator = self.config.alignment_indicator
+    if opts.delimiter and self.config.preset == 'codex' then
+        local width = #self.data.cols + 1
+        for _, col in ipairs(self.data.cols) do
+            width = width + col.width
+        end
+        return self:line():text(('━'):rep(width), self.config.head):get()
+    end
     local base = border[11]
 
     local parts = iter.list.map(self.data.cols, function(col)

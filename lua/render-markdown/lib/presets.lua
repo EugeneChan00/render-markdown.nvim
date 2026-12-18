@@ -109,6 +109,19 @@ end
 function M.pipe_table(user)
     ---@type table<render.md.table.Preset?, render.md.table.UserConfig?>
     local presets = {
+        ['codex'] = {
+            cell = 'trimmed',
+            border_enabled = false,
+            grid = true,
+            row = 'Comment',
+            -- stylua: ignore
+            border = {
+                '─', '─', '─',
+                '─', '─', '─',
+                '─', '─', '─',
+                ' ', '─',
+            },
+        },
         ['round'] = {
             -- stylua: ignore
             border = {

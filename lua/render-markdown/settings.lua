@@ -1665,6 +1665,7 @@ M.pipe_table.preset = {
     round = 'round',
     double = 'double',
     heavy = 'heavy',
+    codex = 'codex',
 }
 
 ---@enum render.md.table.Cell
@@ -1689,6 +1690,7 @@ M.pipe_table.default = {
     -- Additional modes to render pipe tables.
     render_modes = false,
     -- Pre configured settings largely for setting table border easier.
+    -- | codex  | separate rows without a box       |
     -- | heavy  | use thicker border characters     |
     -- | double | use double line border characters |
     -- | round  | use round border corners          |
