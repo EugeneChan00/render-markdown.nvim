@@ -1,5 +1,6 @@
 ---@enum render.md.config.Preset
 local Preset = {
+    codex = 'codex',
     obsidian = 'obsidian',
     lazy = 'lazy',
     none = 'none',
@@ -25,6 +26,57 @@ end
 function M.config(user)
     ---@type table<render.md.config.Preset?, render.md.UserConfig?>
     local presets = {
+        [Preset.codex] = {
+            heading = {
+                sign = false,
+                icons = {},
+                position = 'inline',
+                backgrounds = {},
+                foregrounds = {
+                    'RenderMarkdownCodexTitle',
+                    'RenderMarkdownCodexHeading',
+                    'RenderMarkdownCodexSubheading',
+                    'Italic',
+                    'Italic',
+                    'Italic',
+                },
+            },
+            dash = { icon = '—', width = 3 },
+            bullet = {
+                icons = { '•' },
+                highlight = function(ctx)
+                    return ctx.value:match('%d') and 'RenderMarkdownCodexNumber'
+                        or 'RenderMarkdownCodexBullet'
+                end,
+            },
+            checkbox = {
+                checked = {
+                    icon = '☑',
+                    highlight = 'RenderMarkdownCodexBullet',
+                },
+                unchecked = {
+                    icon = '☐',
+                    highlight = 'RenderMarkdownCodexBullet',
+                },
+            },
+            code = {
+                sign = false,
+                language = false,
+                disable_background = true,
+                left_pad = 2,
+                highlight_inline = 'RenderMarkdownCodexCode',
+            },
+            quote = { icon = '>', highlight = 'RenderMarkdownCodexQuote' },
+            link = {
+                hyperlink = '',
+                highlight = 'RenderMarkdownCodexLink',
+                email = '',
+                highlight_title = 'RenderMarkdownCodexLink',
+                custom = {
+                    codex = { pattern = '.', priority = 1000, icon = '' },
+                },
+            },
+        },
         [Preset.obsidian] = { render_modes = true },
         ---https://github.com/LazyVim/LazyVim/blob/main/lua/lazyvim/plugins/extras/lang/markdown.lua
         [Preset.lazy] = {
@@ -110,10 +162,12 @@ function M.pipe_table(user)
     ---@type table<render.md.table.Preset?, render.md.table.UserConfig?>
     local presets = {
         ['codex'] = {
+            preset = 'codex',
             cell = 'trimmed',
             border_enabled = false,
             grid = true,
-            row = 'Comment',
+            row = 'RenderMarkdownCodexRule',
+            head = 'RenderMarkdownCodexTable',
             -- stylua: ignore
             border = {
                 '─', '─', '─',
@@ -156,7 +210,11 @@ function M.pipe_table(user)
         ['none'] = { enabled = false },
         ['normal'] = { border_enabled = false },
     }
-    local preset = presets[(user.pipe_table or {}).preset] or {}
+    local name = (user.pipe_table or {}).preset
+    if not name and user.preset == Preset.codex then
+        name = 'codex'
+    end
+    local preset = presets[name] or {}
     local style = styles[(user.pipe_table or {}).style] or {}
     local result = vim.tbl_deep_extend('force', preset, style)
     return vim.tbl_count(result) > 0 and result or nil

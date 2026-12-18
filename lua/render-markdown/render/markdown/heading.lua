@@ -101,6 +101,14 @@ end
 
 ---@protected
 function Render:run()
+    if self.data.fg and vim.startswith(self.data.fg, 'RenderMarkdownCodex') then
+        self.marks:over(
+            self.config,
+            true,
+            self.node,
+            { hl_group = self.data.fg, priority = 150 }
+        )
+    end
     self:sign(self.config, self.config.sign, self.data.sign, self.data.fg)
     local box = self:box(self:marker())
     self:background(box)

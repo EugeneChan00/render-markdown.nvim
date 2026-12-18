@@ -40,6 +40,14 @@ end
 
 ---@protected
 function Render:run()
+    if self.data.highlight == 'RenderMarkdownCodexQuote' then
+        self.marks:over(
+            self.config,
+            true,
+            self.node,
+            { hl_group = self.data.highlight, priority = 110 }
+        )
+    end
     self:callout()
     self:markers()
 end

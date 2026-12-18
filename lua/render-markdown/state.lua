@@ -89,7 +89,7 @@ function M.validate()
     return require('render-markdown.debug.schema').validate(
         M.config,
         Config.schema({
-            preset = { enum = { 'none', 'lazy', 'obsidian' } },
+            preset = { enum = { 'none', 'lazy', 'obsidian', 'codex' } },
             log_level = {
                 enum = { 'trace', 'debug', 'info', 'warn', 'error', 'off' },
             },

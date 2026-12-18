@@ -15,6 +15,7 @@ local str = require('render-markdown.lib.str')
 ---@field col integer
 ---@field valid boolean
 ---@field wrap boolean
+---@field records? integer
 
 ---@class render.md.table.Col
 ---@field width integer
@@ -193,10 +194,23 @@ function Parser:parse(root, marks)
             end
         end
 
-        local budget = env.win.width(self.context.win)
-        budget = budget - (prefix_width + #cols + 1)
+        local available = env.win.width(self.context.win) - prefix_width
 
-        local widths = Parser.allocate(desired, minimum, budget)
+        local widths
+        if self.config.preset == 'codex' and #rows > 1 then
+            widths = Parser.codex_widths(
+                rows,
+                desired,
+                minimum,
+                available - 2 * (#cols - 1),
+                padding
+            )
+            if not widths and available >= 6 then
+                layout.records = available
+            end
+        else
+            widths = Parser.allocate(desired, minimum, available - #cols - 1)
+        end
         if not widths then
             layout.wrap = false
         else
@@ -344,6 +358,50 @@ function Parser.measure(units)
         minimum = math.max(minimum, unit.width)
     end
     return width, minimum
+end
+
+---Keep compact values intact and give prose extra space before long paths.
+---@param rows render.md.table.Row[]
+---@param desired integer[]
+---@param minimum integer[]
+---@param budget integer
+---@param padding integer
+---@return integer[]?
+function Parser.codex_widths(rows, desired, minimum, budget, padding)
+    local widths = {}
+    local prose = {}
+    for i, width in ipairs(desired) do
+        local longest = 0
+        for _, row in ipairs(rows) do
+            local word = 0
+            local units = assert(row.cells[i].units, 'missing table units')
+            for _, unit in ipairs(units) do
+                word = str.whitespace(unit.text) and 0 or word + unit.width
+                longest = math.max(longest, word)
+            end
+        end
+        local content = width - padding * 2
+        prose[i] = content > 16 and longest < content / 2
+        local floor = content <= 16 and longest or 10
+        widths[i] = math.min(width, math.max(minimum[i], floor + 2 * padding))
+        budget = budget - widths[i]
+    end
+    if budget < 0 then
+        return nil
+    end
+    while budget > 0 do
+        local previous = budget
+        for i, width in ipairs(desired) do
+            local extra =
+                math.min(budget, width - widths[i], prose[i] and 2 or 1)
+            widths[i] = widths[i] + extra
+            budget = budget - extra
+        end
+        if previous == budget then
+            break
+        end
+    end
+    return widths
 end
 
 ---@param desired integer[]

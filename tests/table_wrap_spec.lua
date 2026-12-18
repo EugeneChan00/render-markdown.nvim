@@ -64,14 +64,14 @@ describe('table wrapping', function()
         util.assert_screen({
             'BEFORE',
             '',
-            '  A   B                              C',
-            ('━'):rep(40),
-            '  x   y                          short',
-            ('─'):rep(40),
-            '  z   w    one two three four five six',
-            '                  seven eight nine ten',
-            ('─'):rep(40),
-            '  a   b                            end',
+            ' A    B                               C',
+            '━━━  ━━━  ' .. ('━'):rep(30),
+            ' x    y                           short',
+            '───  ───  ' .. ('─'):rep(30),
+            ' z    w     one two three four five six',
+            '                   seven eight nine ten',
+            '───  ───  ' .. ('─'):rep(30),
+            ' a    b                             end',
             '',
             'AFTER',
         })
@@ -86,11 +86,11 @@ describe('table wrapping', function()
         util.assert_screen({
             'BEFORE',
             '',
-            '  A   B',
-            '━━━━━━━━━',
-            '  x   y',
-            '─────────',
-            '  z   w',
+            ' A    B',
+            '━━━  ━━━',
+            ' x    y',
+            '───  ───',
+            ' z    w',
         })
         vim.api.nvim_win_set_cursor(0, { 5, 2 })
         vim.cmd('normal! rQ')
